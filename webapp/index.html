@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  
+  <meta charset="utf-8">
+  <script>
+    // The CDN's own address (the same build as offline.invalid) sends to the game's address; its previews stay
+    if (location.hostname === 'offline.invalid') location.replace('https://offline.invalid/' + location.search + location.hash);
+    // The sign-in left on the old address (24/11, tools/shell/move.html; Julien: « si ton fix fonctionne go »): a browser
+    // signed in nowhere here goes there once and comes back signed in if it was there (players whose Google or Discord
+    // account was suspended since can't sign in again). Once per browser (pokecatch.moved), never on a sign-in's return
+    // (# or ? filled), never for search engines and other robots (no storage of their own: the page must stay where it is)
+    // The game played without an account comes back from there too (24/11, #bugs SquareIV; Julien « oui »): move.html sends
+    // this address's local game in the # with the one-time nonce asked for (pokecatch.moveNonce), never a game nobody asked
+    // for. Taken before the game starts (boot.js waits for window.BOOT_HOLD) when this browser has no game, or a game played
+    // for less time (stats.playMs: a new game begun here since the move); the other one is kept beside it, never erased
+    // (gachamon-save-v1.new-address / .old-address). pokecatch.moved2: every browser signed in nowhere goes there once more
+    // (the first round, pokecatch.moved, sent no game back)
+    // Only browsers that come from the old address since 27/11 (Julien « go pour l'option intermédiaire »): its 301 of /
+    // adds ?from=old (netlify.toml). The detour for every new browser was ~60 % of Netlify's requests (new players, in-app
+    // browsers that forget their storage), for nothing to bring back. ?from=old leaves the address bar at once.
+    else if (location.hostname === 'offline.invalid' && /^#pcn=/.test(location.hash)) try {
+      var mv = /^#pcn=([A-Za-z0-9]+)&pcz=([gr])&pcgame=([A-Za-z0-9_-]+)$/.exec(location.hash), mvN = localStorage.getItem('pokecatch.moveNonce');
+      localStorage.removeItem('pokecatch.moveNonce');
+      history.replaceState(null, '', location.pathname); // the game out of the address bar (and of the history)
+      if (mv && mvN && mv[1] === mvN) window.BOOT_HOLD = new Promise(function (done) {
+        setTimeout(done, 5000); // never longer than that before the game starts
+        try {
+        var b = atob(mv[3].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length), K = 'gachamon-save-v1';
+        for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        var text = mv[2] === 'g' ? new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+          : Promise.resolve(new TextDecoder().decode(u));
+        var ms = function (o) { return o && o.stats && +o.stats.playMs || 0; };
+        var put = function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+        text.then(function (txt) {
+          var inc = JSON.parse(txt), cur = localStorage.getItem(K), c = null;
+          if (!inc || typeof inc !== 'object' || !inc.trainer) return;
+          try { c = cur && JSON.parse(cur); } catch (e) { c = null; }
+          if (cur && ms(c) >= ms(inc)) return void put(K + '.old-address', txt);
+          if (cur) put(K + '.new-address', cur);
+          if (!put(K, txt) && cur) { localStorage.removeItem(K + '.new-address'); put(K, txt); } // storage full: the room of the copy
+        }).then(done, done);
+        } catch (e) { done(); } // no DecompressionStream, a broken #: the game starts as it is
+      });
+    } catch (e) { /* storage blocked or no DecompressionStream: the game starts as it is */ }
+    // pokecatch.fromOld (01/12, Julien « y'a grave besoin de reduire ça »): Netlify bills each launch it redirects, so the
+    // game asks this visit, once, to update the bookmark or reinstall from here (js/main.js fromOld); kept across move.html
+    else if (location.hostname === 'offline.invalid' && !location.hash && /(^\?|&)from=old(&|$)/.test(location.search)
+      && (function () { try { sessionStorage.setItem('pokecatch.fromOld', '1'); } catch (e) { /* storage blocked */ } return true; })()
+      && (history.replaceState(null, '', location.pathname), true)
+      && !navigator.webdriver && !/bot|crawl|spider|slurp|preview|lighthouse|headless/i.test(navigator.userAgent)) try {
+      if (!localStorage.getItem('sb-qglircqqrtgdvxawisoz-auth-token') && !localStorage.getItem('pokecatch.moved2')) {
+        var mvNonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('pokecatch.moved2', String(Date.now()));
+        localStorage.setItem('pokecatch.moveNonce', mvNonce);
+        if (localStorage.getItem('pokecatch.moved2')) location.replace('https://offline.invalid/move.html#n=' + mvNonce);
+      }
+    } catch (e) { /* storage blocked: no move */ }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Poke'Catch 离线版</title>
+  
+  <meta name="description" content="Over 50,000 trainers already signed up! Free fan-made Pokémon adventure in your browser: your team battles on its own while you catch Pokémon, beat Gym Leaders and trade.">
+  <meta name="application-name" content="Poke'Catch">
+  <meta name="apple-mobile-web-app-title" content="Poke'Catch">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Poke'Catch">
+  <meta property="og:title" content="Poke'Catch – Free Pokémon adventure game in your browser">
+  <meta property="og:description" content="Over 50,000 trainers already signed up! Your team battles on its own while you catch Pokémon, beat Gym Leaders, raid shinies and trade with friends. Free fan project.">
+  <meta property="og:image" content="https://offline.invalid/og-image.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta name="twitter:card" content="summary">
+  
+  
+  <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <meta name="theme-color" content="#12141c">
+  <style>
+    html, body { margin: 0; background: #12141c; color: #e8ecf4; font-family: system-ui, sans-serif; }
+    html[data-theme="light"], html[data-theme="light"] body { background: #e8ecf4; color: #1b2133; }
+    #boot-fail { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+    #boot-fail button { font: inherit; padding: 10px 20px; border-radius: 10px; border: 0; background: #ffcb05; color: #12141c; font-weight: 700; cursor: pointer; }
+  </style>
+  <script>
+    // The service worker answers the game's images from the CDN (tools/shell/sw.js); boot.js waits a moment for it on a
+    // first visit, so those images come from the CDN
+    // updateViaCache 'all' (09/11): the browser's update check obeys /sw.js's max-age, about once a day
+    // and per browser instead of once per launch (233 000 of Netlify's 320 000 billed requests a day)
+    window.SW_REG = null;
+    // The iPhone's icon is not declared (19/11): once it was (09/11), Chinese Android browsers (MiuiBrowser, Huawei, Meizu)
+    // asked for it up to 3 000 times a day each, 41 % of Netlify's billed requests. iOS finds the Apple icon names by itself.
+    // The CDN can't be reached (or a file of the game is missing): a message and a button to try again, in the player's language
+    window.BOOT_FAIL = function () {
+      if (document.getElementById('boot-fail')) return;
+      var pref = null, nav = (navigator.language || '').slice(0, 2).toLowerCase();
+      try { pref = localStorage.getItem('pokecatch.lang'); } catch (e) { /* storage blocked */ }
+      var LANGS = ['fr', 'en', 'es', 'de', 'zh-Hans', 'zh-Hant', 'ko', 'ja']; // the game's (js/lang-pick.js LANGS, LANGUAGES.md)
+      if (nav === 'zh') nav = /hant|-(tw|hk|mo)\b/i.test(navigator.language || '') ? 'zh-Hant' : 'zh-Hans';
+      var lang = LANGS.indexOf(pref) >= 0 ? pref : LANGS.indexOf(nav) >= 0 ? nav : 'en';
+      var T = {
+        fr: ['Le jeu n’a pas pu se charger. Vérifie ta connexion puis réessaie.', 'Réessayer'],
+        en: ['The game couldn’t load. Check your connection and try again.', 'Try again'],
+        es: ['No se pudo cargar el juego. Comprueba tu conexión e inténtalo de nuevo.', 'Reintentar'],
+        de: ['Das Spiel konnte nicht geladen werden. Prüf deine Verbindung und versuch es erneut.', 'Erneut versuchen'],
+        'zh-Hans': ['游戏加载失败。请检查网络连接后重试。', '重试'],
+        'zh-Hant': ['遊戲載入失敗。請檢查網路連線後重試。', '重試'],
+        ko: ['게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', '다시 시도'],
+        ja: ['ゲームを読み込めませんでした。通信環境を確認して、もう一度お試しください。', '再読み込み'],
+      }[lang];
+      var box = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
+      box.id = 'boot-fail'; p.textContent = T[0]; b.textContent = T[1];
+      // A preview behind Cloudflare Access (sw.js GATED): the worker dropped first, so the page comes from the network,
+      // which shows the sign-in when it ran out (an older worker still answered the kept page: 04/12, Kalos playtest)
+      b.onclick = /\.pokecatch-online\.pages\.dev$/.test(location.hostname) && navigator.serviceWorker
+        ? function () { navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () {}).then(function () { location.reload(); }); }
+        : function () { location.reload(); };
+      box.appendChild(p); box.appendChild(b);
+      (document.body || document.documentElement).appendChild(box);
+    };
+  </script>
+  
+  <script>try{if(!localStorage.getItem("pokecatch.lang"))localStorage.setItem("pokecatch.lang","zh-Hans")}catch(e){}</script>
+<script src="./boot.js" onerror="BOOT_FAIL()"></script>
+  <script>window.PC_VERSION = "0.6.251";window.PC_BUILD = "93d35c53a8";</script>
+  <script src="./assets/_x/ff23e0f308.js"></script>
+  <script src="./assets/_x/7e8e9c52a8.js"></script>
+  <script src="./assets/_x/117ba5b914.js"></script>
+  <script src="./assets/_x/5ff909cef2.js"></script>
+  <script src="./assets/_x/dce614577d.js"></script>
+  <script src="./assets/_x/7fe61a8588.js"></script>
+  <script src="./assets/_x/e3c6bdde35.js"></script>
+  <script src="./assets/_x/64148d0839.js"></script>
+  <script src="./assets/_x/de14e69fb5.js"></script>
+</head>
+<body>
+</body>
+</html>
